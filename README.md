@@ -12,9 +12,9 @@ View local usage and limits for Claude Code, Codex, Gemini CLI, opencode, and Pi
 
 ## Quick Start (Install)
 
-1. Clone the repository or copy it to any location.
-2. Follow the [installation guide](INSTALL.md#installation) to add the Lua symlink and one require line to `init.lua`. No Python path changes are needed.
-3. Run `rex config check` → `rex config reload`, then press `Shift+Cmd+U`.
+1. `rexpkg install agent-usage`, or clone the repository into `~/.config/rex/plugins/agent-usage`.
+2. Add `require("plugins.agent-usage").setup{ key = "shift+cmd+u" }` to `~/.config/rex/init.lua` (rexpkg does this for you; add `key` for a shortcut).
+3. Run `rex config reload`, then press `Shift+Cmd+U` or run **Agent Usage Monitor** from the command palette.
 
 Install guide: [INSTALL.md](INSTALL.md)
 
@@ -30,7 +30,8 @@ Claude  5h 34% · 7d 8%
 Codex  5h 17% · 7d 5%
   today 4.6M · resets 16:12
 Refresh
-Open live monitor
+Open live monitor (floating)
+Open live monitor (split)
 ```
 
 Level 2 Claude details:
@@ -45,7 +46,8 @@ Level 2 Claude details:
 - today  ██░░░ out 33.8K
 - 7d  █████ out 75.9K
 - model example-model  █████ 75.9K
-Open live monitor
+Open live monitor (floating)
+Open live monitor (split)
 ```
 
 Compact output in a narrow terminal:
@@ -59,6 +61,8 @@ Claude
   - 5h     ████░░░░░░ out 33.8K
   - today  ████░░░░░░ out 33.8K
   - 7d     ██████████ out 75.9K
+
+q close · r refresh · auto 30s
 ```
 
 ## Features and Usage
@@ -76,7 +80,7 @@ The palette has a level 1 summary and level 2 agent details. The summary shows o
 - The subtitle shows `today` usage. Limits add a reset time and the age of snapshots older than 30 minutes; opencode and Pi also show today's cost.
 - Select an agent to open its details: limits, all fields for each window, the top five models over seven days, and bars. Logs without model information are excluded from the model list. In limit bars, `█` means used and `░` means remaining. Selecting a detail row displays the same list again.
 - **← Back** recollects data and returns to level 1. Level 1 **Refresh** also recollects data. Cancel at either level to exit.
-- **Open live monitor** at either level opens a monitor below the current pane and refreshes every 30 seconds. Stop it with `Ctrl+C`.
+- Both levels offer **Open live monitor (floating)** and **Open live monitor (split)**. The former opens a floating window; the latter opens below the current pane. Each style keeps one monitor and focuses it when selected again. Refresh is automatic every 30 seconds; `q` closes, `r` refreshes immediately, and `Ctrl+C` also exits. The pane label summarizes each active agent's 5-hour usage (limit % when available, otherwise tokens).
 
 You can also run the CLI from the project root.
 
@@ -116,7 +120,7 @@ The variables specify log root directories. `OPENCODE_DIR` is the directory cont
 
 ## Uninstall
 
-Remove the symlink and the module call from `init.lua`, then reload.
+Remove the `require("plugins.agent-usage")` line from `init.lua`, delete `~/.config/rex/plugins/agent-usage`, then reload.
 See the [uninstall instructions in INSTALL.md](INSTALL.md#uninstall) for commands that preserve existing settings.
 
 ## Tests
@@ -128,12 +132,13 @@ python3 test_agent_usage.py
 ## File Structure
 
 ```text
-agent_usage.py       # 수집기, CLI, 팔레트 항목 생성
-claude_statusline_tap.py # Claude statusline 전달·허용 한도 필드 캡처
-test_agent_usage.py  # 임시 로그·읽기 전용 SQLite fixture 검증
-rex/agent_usage.lua # Rex 액션과 단축키
-README.md           # 개요와 사용법
-INSTALL.md          # 설치·설정·업데이트·제거·문제 해결
+init.lua                 # Rex plugin: action, palette, live monitor (setup{ key, interval })
+agent_usage.py           # collector, CLI, palette items
+claude_statusline_tap.py # Claude statusline passthrough, captures limit fields only
+test_agent_usage.py      # tests with temporary logs and read-only SQLite fixtures
+README*.md               # overview and usage (en, ja, ko)
+INSTALL*.md              # install, configure, update, uninstall, troubleshooting
+LICENSE
 ```
 
 License: MIT

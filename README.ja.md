@@ -12,9 +12,9 @@ Rex で Claude Code・Codex・Gemini CLI・opencode・Pi のローカル使用�
 
 ## クイックスタート (インストール)
 
-1. リポジトリを clone するか、任意の場所へコピーします。
-2. [インストールガイド](INSTALL.ja.md#インストール)に従い、Lua の symlink と `init.lua` の require 行を追加します。Python パスの変更は不要です。
-3. `rex config check` → `rex config reload` を実行し、`Shift+Cmd+U` を押します。
+1. `rexpkg install agent-usage` を実行するか、リポジトリを `~/.config/rex/plugins/agent-usage` に clone します。
+2. `~/.config/rex/init.lua` に `require("plugins.agent-usage").setup{ key = "shift+cmd+u" }` を追加します(rexpkg は自動で追加します。ショートカットには `key` を指定)。
+3. `rex config reload` を実行し、`Shift+Cmd+U` を押すか、コマンドパレットから **Agent Usage Monitor** を実行します。
 
 インストールガイド：[INSTALL.ja.md](INSTALL.ja.md)
 
@@ -30,7 +30,8 @@ Claude  5h 34% · 7d 8%
 Codex  5h 17% · 7d 5%
   today 4.6M · resets 16:12
 Refresh
-Open live monitor
+Open live monitor (floating)
+Open live monitor (split)
 ```
 
 第2階層の Claude 詳細一覧：
@@ -45,7 +46,8 @@ Open live monitor
 - today  ██░░░ out 33.8K
 - 7d  █████ out 75.9K
 - model example-model  █████ 75.9K
-Open live monitor
+Open live monitor (floating)
+Open live monitor (split)
 ```
 
 幅の狭いターミナルでの compact 表示：
@@ -59,6 +61,8 @@ Claude
   - 5h     ████░░░░░░ out 33.8K
   - today  ████░░░░░░ out 33.8K
   - 7d     ██████████ out 75.9K
+
+q close · r refresh · auto 30s
 ```
 
 ## 機能と使い方
@@ -76,7 +80,7 @@ Claude
 - 補助行には `today` の使用量を表示します。上限情報があればリセット時刻と30分を超えたスナップショットの経過時間、opencode・Pi では本日のコストも表示します。
 - エージェントを選ぶと、上限・期間別の全フィールド・過去7日間のモデル別上位5件とバーを表示します。モデル情報のないログはモデル一覧から除外します。上限バーの `█` は使用済み、`░` は残りを表します。詳細行を選ぶと同じ一覧を再表示します。
 - **← Back** はデータを再収集して第1階層に戻ります。第1階層の **Refresh** も再収集します。どちらの階層でもキャンセルすると終了します。
-- どちらの階層でも **Open live monitor** を選ぶと、現在の pane の下にモニターを開き、30秒ごとに更新します。`Ctrl+C` で終了します。
+- 両方の階層に **Open live monitor (floating)** と **Open live monitor (split)** があります。前者はフローティングウィンドウ、後者は現在の pane の下に開きます。各形式につき1つを保持し、再度選ぶと既存のモニターへフォーカスします。30秒ごとに自動更新し、`q` で終了、`r` で即時更新、`Ctrl+C` でも終了できます。pane のラベルには各エージェントの5時間使用量を表示します（上限があれば使用率、なければトークン数）。
 
 プロジェクトのルートから CLI を実行することもできます。
 
@@ -116,7 +120,7 @@ python3 agent_usage.py --rex-items --agent codex
 
 ## アンインストール (Uninstall)
 
-symlink と `init.lua` のモジュール呼び出し1行を削除してから reload します。
+`init.lua` から `require("plugins.agent-usage")` の行を削除し、`~/.config/rex/plugins/agent-usage` を消してから reload します。
 既存の設定を保つコマンドは [INSTALL.ja.md のアンインストール手順](INSTALL.ja.md#アンインストール)を参照してください。
 
 ## テスト
@@ -128,12 +132,13 @@ python3 test_agent_usage.py
 ## ファイル構成
 
 ```text
-agent_usage.py       # 수집기, CLI, 팔레트 항목 생성
-claude_statusline_tap.py # Claude statusline 전달·허용 한도 필드 캡처
-test_agent_usage.py  # 임시 로그·읽기 전용 SQLite fixture 검증
-rex/agent_usage.lua # Rex 액션과 단축키
-README.md           # 개요와 사용법
-INSTALL.md          # 설치·설정·업데이트·제거·문제 해결
+init.lua                 # Rex plugin: action, palette, live monitor (setup{ key, interval })
+agent_usage.py           # collector, CLI, palette items
+claude_statusline_tap.py # Claude statusline passthrough, captures limit fields only
+test_agent_usage.py      # tests with temporary logs and read-only SQLite fixtures
+README*.md               # overview and usage (en, ja, ko)
+INSTALL*.md              # install, configure, update, uninstall, troubleshooting
+LICENSE
 ```
 
 ライセンス: MIT

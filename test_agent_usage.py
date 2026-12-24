@@ -5,15 +5,20 @@ from contextlib import redirect_stdout
 from io import StringIO
 import json
 import os
+import pty
 from pathlib import Path
+import select
+import signal
 import subprocess
 import sqlite3
 import sys
+import termios
 import time
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
-from agent_usage import bar, collect_usage, read_claude_limits, render, render_compact, rex_items, timestamp
+from agent_usage import (bar, collect_usage, monitor_label, read_claude_limits, render, render_compact,
+                         rex_items, timestamp, update_monitor_label, watch_key)
 from claude_statusline_tap import claude_rate_cache_path, extract_limits, write_cache
 
 
@@ -224,8 +229,8 @@ def check_usage():
                 [sys.executable, str(Path(__file__).with_name("agent_usage.py")), "--rex-items", "--agent", "codex"],
                 check=True, capture_output=True, text=True,
             ).stdout)
-            assert detail[0]["id"] == "back" and detail[-1]["id"] == "live"
-            assert all("icon" not in item and item["title"].startswith("- ") for item in detail[1:-1])
+            assert detail[0]["id"] == "back" and [item["id"] for item in detail[-2:]] == ["live-float", "live-split"]
+            assert all("icon" not in item and item["title"].startswith("- ") for item in detail[1:-2])
             unknown = json.loads(subprocess.run(
                 [sys.executable, str(Path(__file__).with_name("agent_usage.py")), "--rex-items", "--agent", "unknown"],
                 check=True, capture_output=True, text=True,
@@ -239,11 +244,11 @@ def check_usage():
         assert not (root / "missing-opencode").exists()
         assert collect_usage(claude_dir, codex_dir, now + 20 * 86400, gemini_dir, opencode_dir, pi_dir)["status"] == dict.fromkeys(
             ("claude", "codex", "gemini", "opencode", "pi"), "no usage in last 7d")
-        assert [item["id"] for item in rex_items(empty)] == ["refresh", "live"]
+        assert [item["id"] for item in rex_items(empty)] == ["refresh", "live-float", "live-split"]
         assert [item["id"] for item in rex_items(empty, "codex")] == ["back", "info"]
         assert [item["id"] for item in rex_items(data, "codex")] == [
             "back", "limit-5h", "limit-7d", "usage-5h", "usage-today", "usage-7d",
-            "model-codex-b", "model-codex-a", "model-codex-c", "live",
+            "model-codex-b", "model-codex-a", "model-codex-c", "live-float", "live-split",
         ]
         details = rex_items(data, "opencode")
         assert "cost $0.60" in next(item["subtitle"] for item in details if item["id"] == "usage-7d")
@@ -262,17 +267,30 @@ def check_usage():
         assert "█████" in models[0]["title"] and "███░░" in models[-1]["title"]
         assert ranked_data["windows"]["7d"]["claude"]["output_tokens"] == 270
         assert [item["id"] for item in rex_items(data)] == [
-            "claude", "codex", "gemini", "opencode", "pi", "refresh", "live",
+            "claude", "codex", "gemini", "opencode", "pi", "refresh", "live-float", "live-split",
         ]
         items = rex_items(data)
         assert items[0]["title"] == "Claude  5h 2 · 7d 6" and items[0]["subtitle"] == "today 4"
         assert items[1]["title"] == "Codex  5h 25% · 7d 40%" and items[1]["subtitle"] == "today 96 · resets 13:00"
         assert not any(glyph in item["title"] for item in items for glyph in ("█", "░"))
-        assert [item["icon"] for item in items] == ["star", "code", "globe", "terminal", "person", "gear", "terminal"]
+        assert [item["icon"] for item in items] == ["star", "code", "globe", "terminal", "person", "gear", "terminal", "terminal"]
         assert not any(item["id"].startswith(("hdr-", "sep-")) for item in items)
-        assert all(item["title"].count(item["id"].title()) == 1 for item in items[:-2])
+        assert all(item["title"].count(item["id"].title()) == 1 for item in items[:-3])
         assert "25%" in items[1]["title"] and "40%" in items[1]["title"] and "resets 13:00" in items[1]["subtitle"]
         assert items[4]["subtitle"].endswith("$0.03")
+        assert monitor_label(data) == "Claude 5h 2 · Codex 5h 25% · Gemini 5h 15 · Opencode 5h 20 · Pi 5h 120"
+        with patch("agent_usage.compact", return_value="x\n\x1b" * 150):
+            label = monitor_label(data)
+        assert len(label) == 128 and all(character.isprintable() for character in label)
+        with patch.dict(os.environ, {"REX_BLOCK": "block:test"}), patch("agent_usage.subprocess.run") as changed:
+            previous = update_monitor_label(data, None)
+            assert update_monitor_label(data, previous) == previous and changed.call_count == 1
+            arguments = json.loads(changed.call_args.args[0][-1])
+            assert arguments == {"block": "block:test", "label": previous}
+        with patch.dict(os.environ, {"REX_BLOCK": ""}), patch("agent_usage.subprocess.run") as skipped:
+            assert update_monitor_label(data, None) is None and skipped.call_count == 0
+        with patch.dict(os.environ, {"REX_BLOCK": "block:test"}), patch("agent_usage.subprocess.run", side_effect=OSError("missing")):
+            assert update_monitor_label(data, None) == monitor_label(data)
         cache_path = root / "claude-cache.json"
         cache = {"timestamp": now - 86400, "lastSuccessAt": int((now - 120) * 1000), "error": None, "data": {
             "fiveHourPercent": 34, "fiveHourResetsAt": iso(now + 3600),
@@ -342,7 +360,7 @@ def check_usage():
         assert select_limits({**tap_cache, "captured_at": now - 1.2})["primary"]["used_percent"] == 66
         hidden = {**data, "status": {**data["status"], "gemini": "no local data", "opencode": "no usage in last 7d"}}
         items = rex_items(hidden)
-        assert [item["id"] for item in items] == ["claude", "codex", "pi", "refresh", "live"]
+        assert [item["id"] for item in items] == ["claude", "codex", "pi", "refresh", "live-float", "live-split"]
         for renderer in (render_compact, render):
             output = StringIO()
             with redirect_stdout(output), patch.dict(os.environ, {"COLUMNS": "120"}):
@@ -443,6 +461,60 @@ def check_statusline_tap():
     print("PASS: statusline stdin/stdout/exit/signal/shell forwarding, whitelist, permissions, atomic replacement, write failure, tap-only CLI")
 
 
+def check_watch_terminal():
+    assert watch_key("q") == "quit" and watch_key("r") == "refresh" and watch_key("x") is None
+    with TemporaryDirectory() as temporary:
+        env = dict(os.environ, COLUMNS="34", REX_BLOCK="", PYTHONDONTWRITEBYTECODE="1")
+        env.update({name: str(Path(temporary) / name) for name in (
+            "CLAUDE_DIR", "CODEX_DIR", "GEMINI_DIR", "OPENCODE_DIR", "PI_DIR", "CLAUDE_USAGE_CACHE", "CLAUDE_RATE_CACHE",
+        )})
+        for ending in ("q", signal.SIGINT, signal.SIGTERM):
+            master, slave = pty.openpty()
+            original = termios.tcgetattr(slave)
+            process = subprocess.Popen(
+                [sys.executable, str(Path(__file__).with_name("agent_usage.py")), "--watch", "30"],
+                stdin=slave, stdout=slave, stderr=slave, env=env,
+            )
+            output = b""
+
+            def wait_for_frames(count):
+                nonlocal output
+                deadline = time.monotonic() + 5
+                while output.count(b"auto 30s") < count and time.monotonic() < deadline:
+                    ready, _, _ = select.select([master], [], [], 0.1)
+                    if ready:
+                        output += os.read(master, 65536)
+                assert output.count(b"auto 30s") >= count
+
+            try:
+                wait_for_frames(1)
+                active = termios.tcgetattr(slave)
+                assert not active[3] & termios.ICANON and not active[3] & termios.ECHO
+                if ending == "q":
+                    os.write(master, b"r")
+                    wait_for_frames(2)
+                    os.write(master, b"q")
+                else:
+                    process.send_signal(ending)
+                assert process.wait(timeout=5) == 0
+                restored = termios.tcgetattr(slave)
+                # macOS sets the transient PENDIN flag when restoring canonical input.
+                restored[3] &= ~getattr(termios, "PENDIN", 0)
+                expected = original.copy()
+                expected[3] &= ~getattr(termios, "PENDIN", 0)
+                assert restored == expected
+                assert b"Traceback" not in output
+            finally:
+                if process.poll() is None:
+                    process.terminate()
+                    process.wait(timeout=5)
+                termios.tcsetattr(slave, termios.TCSANOW, original)
+                os.close(master)
+                os.close(slave)
+    print("PASS: watch q/r handling, immediate refresh, cbreak and terminal restoration after q/SIGINT/SIGTERM")
+
+
 if __name__ == "__main__":
     check_usage()
     check_statusline_tap()
+    check_watch_terminal()
