@@ -12,9 +12,9 @@ View local usage and limits for Claude Code, Codex, Gemini CLI, opencode, and Pi
 
 ## Quick Start (Install)
 
-1. Clone the repository or copy it to any location.
-2. Follow the [installation guide](INSTALL.md#installation) to add the Lua symlink and one require line to `init.lua`. No Python path changes are needed.
-3. Run `rex config check` → `rex config reload`, then press `Shift+Cmd+U`.
+1. `rexpkg install agent-usage`, or clone the repository into `~/.config/rex/plugins/agent-usage`.
+2. Add `require("plugins.agent-usage").setup{ key = "shift+cmd+u" }` to `~/.config/rex/init.lua` (rexpkg does this for you; add `key` for a shortcut).
+3. Run `rex config reload`, then press `Shift+Cmd+U` or run **Agent Usage Monitor** from the command palette.
 
 Install guide: [INSTALL.md](INSTALL.md)
 
@@ -120,7 +120,7 @@ The variables specify log root directories. `OPENCODE_DIR` is the directory cont
 
 ## Uninstall
 
-Remove the symlink and the module call from `init.lua`, then reload.
+Remove the `require("plugins.agent-usage")` line from `init.lua`, delete `~/.config/rex/plugins/agent-usage`, then reload.
 See the [uninstall instructions in INSTALL.md](INSTALL.md#uninstall) for commands that preserve existing settings.
 
 ## Tests
@@ -132,12 +132,13 @@ python3 test_agent_usage.py
 ## File Structure
 
 ```text
-agent_usage.py       # 수집기, CLI, 팔레트 항목 생성
-claude_statusline_tap.py # Claude statusline 전달·허용 한도 필드 캡처
-test_agent_usage.py  # 임시 로그·읽기 전용 SQLite fixture 검증
-rex/agent_usage.lua # Rex 액션과 단축키
-README.md           # 개요와 사용법
-INSTALL.md          # 설치·설정·업데이트·제거·문제 해결
+init.lua                 # Rex plugin: action, palette, live monitor (setup{ key, interval })
+agent_usage.py           # collector, CLI, palette items
+claude_statusline_tap.py # Claude statusline passthrough, captures limit fields only
+test_agent_usage.py      # tests with temporary logs and read-only SQLite fixtures
+README*.md               # overview and usage (en, ja, ko)
+INSTALL*.md              # install, configure, update, uninstall, troubleshooting
+LICENSE
 ```
 
 License: MIT
