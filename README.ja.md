@@ -12,9 +12,9 @@ Rex で Claude Code・Codex・Gemini CLI・opencode・Pi のローカル使用�
 
 ## クイックスタート (インストール)
 
-1. リポジトリを clone するか、任意の場所へコピーします。
-2. [インストールガイド](INSTALL.ja.md#インストール)に従い、Lua の symlink と `init.lua` の require 行を追加します。Python パスの変更は不要です。
-3. `rex config check` → `rex config reload` を実行し、`Shift+Cmd+U` を押します。
+1. `rexpkg install agent-usage` を実行するか、リポジトリを `~/.config/rex/plugins/agent-usage` に clone します。
+2. `~/.config/rex/init.lua` に `require("plugins.agent-usage").setup{ key = "shift+cmd+u" }` を追加します(rexpkg は自動で追加します。ショートカットには `key` を指定)。
+3. `rex config reload` を実行し、`Shift+Cmd+U` を押すか、コマンドパレットから **Agent Usage Monitor** を実行します。
 
 インストールガイド：[INSTALL.ja.md](INSTALL.ja.md)
 
@@ -120,7 +120,7 @@ python3 agent_usage.py --rex-items --agent codex
 
 ## アンインストール (Uninstall)
 
-symlink と `init.lua` のモジュール呼び出し1行を削除してから reload します。
+`init.lua` から `require("plugins.agent-usage")` の行を削除し、`~/.config/rex/plugins/agent-usage` を消してから reload します。
 既存の設定を保つコマンドは [INSTALL.ja.md のアンインストール手順](INSTALL.ja.md#アンインストール)を参照してください。
 
 ## テスト
@@ -132,12 +132,13 @@ python3 test_agent_usage.py
 ## ファイル構成
 
 ```text
-agent_usage.py       # 수집기, CLI, 팔레트 항목 생성
-claude_statusline_tap.py # Claude statusline 전달·허용 한도 필드 캡처
-test_agent_usage.py  # 임시 로그·읽기 전용 SQLite fixture 검증
-rex/agent_usage.lua # Rex 액션과 단축키
-README.md           # 개요와 사용법
-INSTALL.md          # 설치·설정·업데이트·제거·문제 해결
+init.lua                 # Rex plugin: action, palette, live monitor (setup{ key, interval })
+agent_usage.py           # collector, CLI, palette items
+claude_statusline_tap.py # Claude statusline passthrough, captures limit fields only
+test_agent_usage.py      # tests with temporary logs and read-only SQLite fixtures
+README*.md               # overview and usage (en, ja, ko)
+INSTALL*.md              # install, configure, update, uninstall, troubleshooting
+LICENSE
 ```
 
 ライセンス: MIT

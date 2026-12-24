@@ -2,7 +2,7 @@
 
 [English](INSTALL.md) | [日本語](INSTALL.ja.md) | [한국어](INSTALL.ko.md)
 
-macOS용 설치·설정·제거 절차입니다. 기능과 화면 예시는 [README.md](README.ko.md)를 참고하세요. 저장소 위치는 자유이며 Lua가 symlink를 따라 Python 스크립트 경로를 자동 해석합니다.
+macOS용 설치·설정·제거 절차입니다. 기능과 화면 예시는 [README.ko.md](README.ko.md)를 참고하세요. [Rex plugin registry](https://rexpluginmarketplace.com/) 구조를 따르므로 [rexpkg](https://github.com/bedirhangull/rexpkg)로도 설치할 수 있습니다.
 
 ## 사전 요구사항
 
@@ -17,50 +17,35 @@ python3 --version
 
 `uname -s`는 `Darwin`이어야 합니다. Rex 1.0.1은 `--version` 대신 `rex version`을 사용하므로 위 명령은 둘 다 처리합니다.
 
-## 받기
-
-아래 URL 자리에는 실제 저장소 URL을 넣습니다. 이미 폴더를 받았다면 원하는 위치로 복사하고 다음 단계로 진행합니다.
-
-```sh
-mkdir -p "$HOME/tools"
-git clone '실제-저장소-URL' "$HOME/tools/rex-agent-usage"
-```
-
-이하 예시는 `~/tools/rex-agent-usage`를 사용합니다. 다른 위치라면 각 블록의 `rex_usage_repo` 값이나 명령의 저장소 경로만 바꾸세요. 저장소의 Python 경로 상수를 수정할 필요는 없습니다.
-
 ## 설치
 
-블록 전체를 실행합니다. 기존 `init.lua`는 보존하고 필요한 한 줄만 추가합니다. 같은 모듈의 `pcall(require, ...)` 행이 있으면 추가하지 않습니다. 동명 파일이나 다른 위치를 가리키는 symlink가 있으면 덮어쓰지 않고 중단합니다.
+[rexpkg](https://github.com/bedirhangull/rexpkg)가 있으면 명령 하나로 끝납니다.
 
 ```sh
-(
-  set -e
-  rex_usage_repo="$HOME/tools/rex-agent-usage"
-  rex_usage_link="$HOME/.config/rex/agent_usage.lua"
-  rex_usage_init="$HOME/.config/rex/init.lua"
-  test -f "$rex_usage_repo/agent_usage.py"
-  test -f "$rex_usage_repo/claude_statusline_tap.py"
-  test -f "$rex_usage_repo/rex/agent_usage.lua"
-  mkdir -p "$HOME/.config/rex"
-  if [ -e "$rex_usage_link" ] || [ -L "$rex_usage_link" ]; then
-    if [ ! -L "$rex_usage_link" ] || [ "$(readlink "$rex_usage_link")" != "$rex_usage_repo/rex/agent_usage.lua" ]; then
-      printf '%s\n' 'agent_usage.lua가 이미 있습니다. 기존 파일 또는 링크를 확인하세요.' >&2
-      exit 1
-    fi
-  fi
-  ln -sf "$rex_usage_repo/rex/agent_usage.lua" "$rex_usage_link"
-  grep -Eq "^[[:space:]]*pcall[[:space:]]*[(][[:space:]]*require[[:space:]]*,[[:space:]]*['\"]agent_usage['\"][[:space:]]*[)]" "$rex_usage_init" 2>/dev/null ||
-    printf '\npcall(require, "agent_usage")\n' >> "$rex_usage_init"
-  rex config check
-  rex config reload
-)
+rexpkg install agent-usage
+```
+
+직접 설치하려면 저장소를 `~/.config/rex/plugins/agent-usage`에 clone하고, `~/.config/rex/init.lua`에 한 줄을 추가한 뒤 reload합니다. `key`를 빼면 단축키는 지정되지 않으며, 액션은 항상 명령 팔레트에서 쓸 수 있습니다.
+
+```sh
+git clone https://github.com/BertiKarsunke/rex-cc-codex-monitor "$HOME/.config/rex/plugins/agent-usage"
+```
+
+```lua
+-- ~/.config/rex/init.lua
+require("plugins.agent-usage").setup{ key = "shift+cmd+u" }
+```
+
+```sh
+rex config check
+rex config reload
 ```
 
 ## 설치 확인
 
 ```sh
 rex actions | grep agent_usage
-python3 "$HOME/tools/rex-agent-usage/agent_usage.py"
+python3 "$HOME/.config/rex/plugins/agent-usage/agent_usage.py"
 ```
 
 다른 경로에 설치했다면 Python 명령의 경로도 맞춥니다. `Shift+Cmd+U` 또는 Rex 명령 팔레트의 **Agent Usage Monitor**로 요약 목록을 엽니다. 에이전트를 선택하면 상세 목록, **← Back**은 요약으로 돌아갑니다. **Open live monitor (floating)**은 floating 창, **Open live monitor (split)**은 현재 pane 아래로 열립니다. 둘 다 30초마다 갱신하며 `q`로 종료, `r`로 즉시 갱신합니다.
@@ -77,18 +62,18 @@ OMC HUD를 사용 중이면 기존 로컬 캐시를 자동으로 읽으므로 �
 {
   "statusLine": {
     "type": "command",
-    "command": "python3 \"$HOME/tools/rex-agent-usage/claude_statusline_tap.py\""
+    "command": "python3 \"$HOME/.config/rex/plugins/agent-usage/claude_statusline_tap.py\""
   }
 }
 ```
 
-기존 command가 있을 때는 `python3 <repo>/claude_statusline_tap.py -- <기존 command>`로 감쌉니다. 다음 예시의 `node ...` 부분을 자신의 원래 command로 바꾸고 JSON·셸 따옴표를 유지합니다.
+기존 command가 있을 때는 `python3 <repo>/claude_statusline_tap.py -- <original command>`로 감쌉니다. 다음 예시의 `node ...` 부분을 자신의 원래 command로 바꾸고 JSON·셸 따옴표를 유지합니다.
 
 ```json
 {
   "statusLine": {
     "type": "command",
-    "command": "python3 \"$HOME/tools/rex-agent-usage/claude_statusline_tap.py\" -- 'node \"${HOME}/path/to/existing-hud.mjs\"'"
+    "command": "python3 \"$HOME/.config/rex/plugins/agent-usage/claude_statusline_tap.py\" -- 'node \"${HOME}/path/to/existing-hud.mjs\"'"
   }
 }
 ```
@@ -109,10 +94,10 @@ rm -f "${CLAUDE_RATE_CACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/agent-usage/claude-r
 
 ### 단축키
 
-`rex/agent_usage.lua` 마지막 줄의 첫 번째 인수를 바꾸고 `rex config reload`를 실행합니다.
+`setup`에 `key`를 넘기고 `rex config reload`를 실행합니다. `key`가 없으면 단축키를 지정하지 않습니다.
 
 ```lua
-rex.bind("shift+cmd+u", "agent_usage")
+require("plugins.agent-usage").setup{ key = "shift+cmd+u" }
 ```
 
 ### 데이터 경로
@@ -137,10 +122,15 @@ export CLAUDE_RATE_CACHE="${XDG_CACHE_HOME:-$HOME/.cache}/agent-usage/claude-rat
 
 ### live 갱신 주기
 
-`rex/agent_usage.lua`의 `options.command`에서 `"--watch", "30"`의 `30`을 원하는 초 단위 값으로 바꾸고 `rex config reload`를 실행합니다. CLI에서는 파일을 수정하지 않고 주기를 지정할 수 있습니다.
+`setup`에 `interval`(초)을 넘기고 `rex config reload`를 실행합니다. CLI에서는 파일을 수정하지 않고 주기를 지정할 수 있습니다.
+
+```lua
+require("plugins.agent-usage").setup{ key = "shift+cmd+u", interval = 10 }
+```
+
 
 ```sh
-python3 "$HOME/tools/rex-agent-usage/agent_usage.py" --watch 10
+python3 "$HOME/.config/rex/plugins/agent-usage/agent_usage.py" --watch 10
 ```
 
 ## 업데이트
@@ -150,7 +140,7 @@ Git으로 받은 경우 저장소 안에서 업데이트한 뒤 설정을 반영
 ```sh
 (
   set -e
-  cd "$HOME/tools/rex-agent-usage"
+  cd "$HOME/.config/rex/plugins/agent-usage"
   git pull
   rex config reload
 )
@@ -158,19 +148,11 @@ Git으로 받은 경우 저장소 안에서 업데이트한 뒤 설정을 반영
 
 ## 제거
 
-만든 symlink와 `init.lua`의 단독 `pcall(require, "agent_usage")` 행만 제거합니다. 아래 `sed -i ''`는 macOS BSD sed 문법입니다. 다른 코드와 한 줄에 합쳐 두었다면 해당 호출만 직접 지우세요.
+`~/.config/rex/init.lua`에서 `require("plugins.agent-usage")` 줄을 지우고, 폴더를 삭제한 뒤 reload합니다.
 
 ```sh
-(
-  set -e
-  rex_usage_link="$HOME/.config/rex/agent_usage.lua"
-  rex_usage_init="$HOME/.config/rex/init.lua"
-  if [ -L "$rex_usage_link" ]; then rm "$rex_usage_link"; fi
-  if [ -f "$rex_usage_init" ]; then
-    sed -i '' -E "/^[[:space:]]*pcall[[:space:]]*[(][[:space:]]*require[[:space:]]*,[[:space:]]*['\"]agent_usage['\"][[:space:]]*[)][[:space:]]*;?[[:space:]]*$/d" "$rex_usage_init"
-  fi
-  rex config reload
-)
+rm -rf "$HOME/.config/rex/plugins/agent-usage"
+rex config reload
 ```
 
 tap을 설정했다면 위의 Claude 한도 설정에서 안내한 대로 기존 `statusLine`도 직접 복원하세요. 로그·HUD 캐시·저장소 폴더는 삭제하지 않습니다.
@@ -183,13 +165,13 @@ tap을 설정했다면 위의 Claude 한도 설정에서 안내한 대로 기존
 
 ```sh
 command -v python3
-python3 "$HOME/tools/rex-agent-usage/agent_usage.py" --help
-ls -l "$HOME/.config/rex/agent_usage.lua" "$HOME/tools/rex-agent-usage/agent_usage.py"
+python3 "$HOME/.config/rex/plugins/agent-usage/agent_usage.py" --help
+ls -l "$HOME/.config/rex/plugins/agent-usage/init.lua" "$HOME/.config/rex/plugins/agent-usage/agent_usage.py"
 rex config check
 rex server logs -n 100
 ```
 
-`rex server logs`는 `rex server start`로 실행한 로컬 detached 서버의 로그용입니다. 앱 내장 서버나 launchd로 실행했다면 해당 실행 주체의 로그를 확인하세요. macOS Console 앱에서는 `Rex`/`rex` 프로세스를 검색할 수 있습니다. CLI는 되는데 팔레트만 실패하면 Rex 서버에서도 `python3`를 찾을 수 있는지, symlink가 현재 저장소를 가리키는지 확인합니다.
+`rex server logs`는 `rex server start`로 실행한 로컬 detached 서버의 로그용입니다. 앱 내장 서버나 launchd로 실행했다면 해당 실행 주체의 로그를 확인하세요. macOS Console 앱에서는 `Rex`/`rex` 프로세스를 검색할 수 있습니다. CLI는 되는데 팔레트만 실패하면 Rex 서버에서도 `python3`를 찾을 수 있는지, 플러그인 폴더가 `~/.config/rex/plugins/agent-usage`에 있는지 확인하세요.
 
 ### 단축키가 반응하지 않거나 충돌함
 
@@ -199,7 +181,7 @@ rex config check
 rex keymap | grep -E 'agent_usage|shift\+cmd\+u'
 ```
 
-명령 팔레트에서 **Agent Usage Monitor**가 열리면 키 바인딩을 확인합니다. Lua의 `rex.bind` 키를 바꾸고 reload하세요. Rex 앱 자체 단축키 설정도 확인합니다.
+명령 팔레트에서 **Agent Usage Monitor**가 열리면 키 바인딩을 확인합니다. `setup`의 `key`를 바꾸고 reload하세요. Rex 앱 자체 단축키 설정도 확인합니다.
 
 ### 에이전트가 목록에 없음
 
