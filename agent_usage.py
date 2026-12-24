@@ -2,15 +2,21 @@
 """Local Claude/Codex/Gemini/opencode/Pi usage; each AGENT_DIR overrides its log root."""
 
 import argparse
-from contextlib import closing
+from contextlib import closing, contextmanager, nullcontext
 from datetime import datetime
 import json
 import math
 import os
 from pathlib import Path
 import shutil
+import select
+import signal
 import sqlite3
+import subprocess
+import sys
+import termios
 import time
+import tty
 
 from claude_statusline_tap import claude_rate_cache_path
 
@@ -405,6 +411,13 @@ def token_metric(agent, usage):
     return "out", usage["output_tokens"]
 
 
+def live_monitor_items():
+    return [
+        {"id": "live-float", "title": "Open live monitor (floating)", "icon": "terminal"},
+        {"id": "live-split", "title": "Open live monitor (split)", "icon": "terminal"},
+    ]
+
+
 def rex_detail_items(data, agent):
     items = [{"id": "back", "title": "← Back"}]
     if agent not in AGENT_ICONS or data["status"][agent] != "ok":
@@ -448,7 +461,7 @@ def rex_detail_items(data, agent):
         metric, value = token_metric(agent, usage)
         items.append({"id": f"model-{model}", "title": f"- model {model}  {bar(value / peak if peak else 0, 5)} {compact(value)}",
                       "subtitle": f"7d {metric}"})
-    items.append({"id": "live", "title": "Open live monitor", "icon": "terminal"})
+    items.extend(live_monitor_items())
     return items
 
 
@@ -481,10 +494,8 @@ def rex_items(data, agent=None):
         if agent in ("opencode", "pi"):
             subtitle += f" · ${data['windows']['today'][agent]['cost_usd']:.2f}"
         items.append({"id": agent, "title": title, "subtitle": subtitle, "icon": icon})
-    items.extend([
-        {"id": "refresh", "title": "Refresh", "icon": "gear"},
-        {"id": "live", "title": "Open live monitor", "subtitle": "terminal split, refresh 30s", "icon": "terminal"},
-    ])
+    items.append({"id": "refresh", "title": "Refresh", "icon": "gear"})
+    items.extend(live_monitor_items())
     return items
 
 
@@ -565,6 +576,88 @@ def positive_seconds(value):
     raise argparse.ArgumentTypeError("watch interval must be a positive number")
 
 
+def monitor_label(data):
+    parts = []
+    for agent in AGENT_ICONS:
+        if data["status"][agent] != "ok":
+            continue
+        limits = data.get(f"{agent}_rate_limits")
+        primary = limits.get("primary") if limits else None
+        if primary is not None and primary["used_percent"] is not None:
+            value = f"{primary['used_percent']:g}%"
+        else:
+            value = compact(token_metric(agent, data["windows"]["5h"][agent])[1])
+        parts.append(f"{agent.title()} 5h {value}")
+    label = " · ".join(parts) or "Agent Usage"
+    return "".join(character for character in label if character.isprintable())[:128]
+
+
+def update_monitor_label(data, previous):
+    block = os.environ.get("REX_BLOCK")
+    if not block:
+        return previous
+    label = monitor_label(data)
+    if label != previous:
+        try:
+            subprocess.run([
+                "rex", "--autostart=false", "--timeout", "1s", "do", "-e",
+                "return rex.session.set_block_label{block_id=rex.args.block,label=rex.args.label}",
+                "--args", json.dumps({"block": block, "label": label}),
+            ], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=2)
+        except (OSError, subprocess.TimeoutExpired):
+            pass
+    return label
+
+
+def watch_key(key):
+    return {"q": "quit", "r": "refresh"}.get(key)
+
+
+@contextmanager
+def watch_terminal():
+    descriptor, settings = None, None
+    handlers = {signum: signal.getsignal(signum) for signum in (signal.SIGINT, signal.SIGTERM)}
+
+    def stop(signum, frame):
+        raise KeyboardInterrupt
+
+    try:
+        for signum in handlers:
+            signal.signal(signum, stop)
+        if sys.stdin.isatty():
+            descriptor = sys.stdin.fileno()
+            settings = termios.tcgetattr(descriptor)
+            tty.setcbreak(descriptor)
+        yield descriptor
+    finally:
+        try:
+            if settings is not None:
+                termios.tcsetattr(descriptor, termios.TCSADRAIN, settings)
+        except (OSError, termios.error):
+            pass
+        finally:
+            for signum, handler in handlers.items():
+                signal.signal(signum, handler)
+
+
+def wait_watch_key(descriptor, seconds):
+    deadline = time.monotonic() + seconds
+    while True:
+        remaining = max(0, deadline - time.monotonic())
+        if descriptor is None:
+            time.sleep(remaining)
+            return "refresh"
+        ready, _, _ = select.select([descriptor], [], [], remaining)
+        if not ready:
+            return "refresh"
+        key = os.read(descriptor, 1)
+        if not key:
+            return "quit"
+        action = watch_key(key.decode("ascii", errors="ignore"))
+        if action:
+            return action
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     output = parser.add_mutually_exclusive_group()
@@ -575,20 +668,26 @@ def main():
     args = parser.parse_args()
     if args.agent is not None and not args.rex_items:
         parser.error("--agent requires --rex-items")
+    previous_label = None
     try:
-        while True:
-            data = collect_usage()
-            if args.watch:
-                print("\033[2J\033[H", end="", flush=True)
-            if args.rex_items:
-                print(json.dumps(rex_items(data, args.agent), ensure_ascii=False, indent=2), flush=True)
-            elif args.json:
-                print(json.dumps(data, ensure_ascii=False, indent=2), flush=True)
-            else:
-                render(data)
-            if args.watch is None:
-                break
-            time.sleep(args.watch)
+        with (watch_terminal() if args.watch else nullcontext(None)) as descriptor:
+            while True:
+                data = collect_usage()
+                if args.watch:
+                    print("\033[2J\033[H", end="", flush=True)
+                if args.rex_items:
+                    print(json.dumps(rex_items(data, args.agent), ensure_ascii=False, indent=2), flush=True)
+                elif args.json:
+                    print(json.dumps(data, ensure_ascii=False, indent=2), flush=True)
+                else:
+                    render(data)
+                if args.watch is None:
+                    break
+                previous_label = update_monitor_label(data, previous_label)
+                if not args.json and not args.rex_items:
+                    print(f"q close · r refresh · auto {args.watch:g}s", flush=True)
+                if wait_watch_key(descriptor, args.watch) == "quit":
+                    break
     except KeyboardInterrupt:
         pass
 

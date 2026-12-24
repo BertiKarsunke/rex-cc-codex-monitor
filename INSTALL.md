@@ -63,7 +63,7 @@ rex actions | grep agent_usage
 python3 "$HOME/tools/rex-agent-usage/agent_usage.py"
 ```
 
-Adjust the Python command if you installed elsewhere. Open the summary with `Shift+Cmd+U` or **Agent Usage Monitor** in the Rex command palette. Select an agent for details; **← Back** returns to the summary. **Open live monitor** opens below the current pane and refreshes every 30 seconds.
+Adjust the Python command if you installed elsewhere. Open the summary with `Shift+Cmd+U` or **Agent Usage Monitor** in the Rex command palette. Select an agent for details; **← Back** returns to the summary. **Open live monitor (floating)** opens a floating window; **Open live monitor (split)** opens below the current pane. Both refresh every 30 seconds; use `q` to close and `r` to refresh immediately.
 
 ## Claude Limits (Optional)
 
@@ -131,9 +131,13 @@ export CLAUDE_RATE_CACHE="${XDG_CACHE_HOME:-$HOME/.cache}/agent-usage/claude-rat
 
 `CLAUDE_USAGE_CACHE` and `CLAUDE_RATE_CACHE` are file paths; the other variables are root directories. `OPENCODE_DIR` points to the folder containing `opencode.db`. These `export` commands affect the CLI in the current shell. The palette and live monitor use the Rex server process's environment, so the same variables must reach that process. `rex config reload` alone does not change the server's environment.
 
+### Monitor Placement
+
+Choose **Open live monitor (floating)** or **Open live monitor (split)** at either palette level; no file setting is needed. Each style allows one monitor. Selecting the same style focuses its existing block, even after its label changes. Close monitors with `q` before `rex config reload`, which resets the remembered block IDs.
+
 ### Live Refresh Interval
 
-In `rex/agent_usage.lua`, change `30` in `"--watch", "30"` inside `options.command` to the desired number of seconds, then run `rex config reload`. Update the `terminal split, refresh 30s` label in `agent_usage.py` as well. For the CLI, set the interval without editing files:
+In `rex/agent_usage.lua`, change `30` in `"--watch", "30"` inside `options.command` to the desired number of seconds, then run `rex config reload`. For the CLI, set the interval without editing files:
 
 ```sh
 python3 "$HOME/tools/rex-agent-usage/agent_usage.py" --watch 10
@@ -207,6 +211,6 @@ For OMC, check `CLAUDE_USAGE_CACHE` and HUD updates. For the tap, check `statusL
 
 ### Palette Text Is Truncated
 
-Level 1 shows numbers only; bars appear in details and the terminal. The palette uses a proportional font, so column alignment is not guaranteed. For more information, open agent details or **Open live monitor**, or widen the Rex window.
+Level 1 shows numbers only; bars appear in details and the terminal. The palette uses a proportional font, so column alignment is not guaranteed. For more information, open agent details, **Open live monitor (floating)**, or **Open live monitor (split)**, or widen the Rex window.
 
 License: MIT

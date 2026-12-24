@@ -63,7 +63,7 @@ rex actions | grep agent_usage
 python3 "$HOME/tools/rex-agent-usage/agent_usage.py"
 ```
 
-別の場所にインストールした場合は Python コマンドのパスも合わせてください。`Shift+Cmd+U` または Rex コマンドパレットの **Agent Usage Monitor** でサマリーを開きます。エージェントを選ぶと詳細を開き、**← Back** でサマリーに戻ります。**Open live monitor** は現在の pane の下に開き、30秒ごとに更新します。
+別の場所にインストールした場合は Python コマンドのパスも合わせてください。`Shift+Cmd+U` または Rex コマンドパレットの **Agent Usage Monitor** でサマリーを開きます。エージェントを選ぶと詳細を開き、**← Back** でサマリーに戻ります。**Open live monitor (floating)** はフローティングウィンドウ、**Open live monitor (split)** は現在の pane の下に開きます。どちらも30秒ごとに更新し、`q` で終了、`r` で即時更新します。
 
 ## Claude の使用上限 (任意)
 
@@ -131,9 +131,13 @@ export CLAUDE_RATE_CACHE="${XDG_CACHE_HOME:-$HOME/.cache}/agent-usage/claude-rat
 
 `CLAUDE_USAGE_CACHE`・`CLAUDE_RATE_CACHE` はファイルパス、それ以外はルートディレクトリです。`OPENCODE_DIR` は `opencode.db` のあるフォルダーを指定します。上の `export` は現在のシェルで実行する CLI に適用されます。パレットと live モニターは Rex サーバープロセスの環境を使うため、そちらにも同じ環境変数が渡る必要があります。`rex config reload` だけではサーバーの環境変数は変わりません。
 
+### モニターの配置
+
+パレットのどちらの階層でも **Open live monitor (floating)** または **Open live monitor (split)** を選べます。ファイルでの設定は不要です。各形式につき1つまで開き、同じ形式を再度選ぶとラベルの変更に関係なく既存のブロックへフォーカスします。`rex config reload` で記憶したブロック ID がリセットされるため、先に `q` でモニターを閉じてください。
+
 ### live の更新間隔
 
-`rex/agent_usage.lua` の `options.command` にある `"--watch", "30"` の `30` を任意の秒数に変更し、`rex config reload` を実行します。`agent_usage.py` の `terminal split, refresh 30s` という案内文も合わせて変更してください。CLI ではファイルを編集せずに間隔を指定できます。
+`rex/agent_usage.lua` の `options.command` にある `"--watch", "30"` の `30` を任意の秒数に変更し、`rex config reload` を実行します。CLI ではファイルを編集せずに間隔を指定できます。
 
 ```sh
 python3 "$HOME/tools/rex-agent-usage/agent_usage.py" --watch 10
@@ -207,6 +211,6 @@ OMC では `CLAUDE_USAGE_CACHE` と HUD の更新状態を、tap では `statusL
 
 ### パレットの文字が切れる
 
-第1階層は数値のサマリーだけを表示し、バーは詳細一覧とターミナルに表示します。パレットはプロポーショナルフォントのため、列の整列は保証されません。詳しく見るにはエージェント詳細や **Open live monitor** を使うか、Rex のウィンドウを広げてください。
+第1階層は数値のサマリーだけを表示し、バーは詳細一覧とターミナルに表示します。パレットはプロポーショナルフォントのため、列の整列は保証されません。詳しく見るにはエージェント詳細、**Open live monitor (floating)**、**Open live monitor (split)** を使うか、Rex のウィンドウを広げてください。
 
 ライセンス: MIT

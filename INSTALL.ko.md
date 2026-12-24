@@ -63,7 +63,7 @@ rex actions | grep agent_usage
 python3 "$HOME/tools/rex-agent-usage/agent_usage.py"
 ```
 
-다른 경로에 설치했다면 Python 명령의 경로도 맞춥니다. `Shift+Cmd+U` 또는 Rex 명령 팔레트의 **Agent Usage Monitor**로 요약 목록을 엽니다. 에이전트를 선택하면 상세 목록, **← Back**은 요약으로 돌아갑니다. **Open live monitor**는 현재 pane 아래에서 30초마다 갱신합니다.
+다른 경로에 설치했다면 Python 명령의 경로도 맞춥니다. `Shift+Cmd+U` 또는 Rex 명령 팔레트의 **Agent Usage Monitor**로 요약 목록을 엽니다. 에이전트를 선택하면 상세 목록, **← Back**은 요약으로 돌아갑니다. **Open live monitor (floating)**은 floating 창, **Open live monitor (split)**은 현재 pane 아래로 열립니다. 둘 다 30초마다 갱신하며 `q`로 종료, `r`로 즉시 갱신합니다.
 
 ## Claude 한도 % (선택)
 
@@ -131,9 +131,13 @@ export CLAUDE_RATE_CACHE="${XDG_CACHE_HOME:-$HOME/.cache}/agent-usage/claude-rat
 
 `CLAUDE_USAGE_CACHE`·`CLAUDE_RATE_CACHE`는 파일 경로이며 나머지는 루트 디렉터리입니다. `OPENCODE_DIR`은 `opencode.db`가 있는 폴더를 지정합니다. 위 `export`는 현재 셸의 CLI에 적용됩니다. 팔레트와 live 모니터는 Rex 서버 프로세스의 환경을 사용하므로 그쪽에도 같은 환경변수가 전달되어야 합니다. `rex config reload`만으로 서버의 환경변수가 바뀌지는 않습니다.
 
+### 모니터 위치
+
+팔레트 어느 단계에서든 **Open live monitor (floating)** 또는 **Open live monitor (split)**을 선택합니다. 파일 설정은 필요 없습니다. 스타일별로 하나씩 열 수 있으며 같은 스타일을 다시 선택하면 label 변경과 관계없이 기존 블록에 포커스합니다. `rex config reload`는 기억한 block ID를 초기화하므로 먼저 `q`로 모니터를 닫으세요.
+
 ### live 갱신 주기
 
-`rex/agent_usage.lua`의 `options.command`에서 `"--watch", "30"`의 `30`을 원하는 초 단위 값으로 바꾸고 `rex config reload`를 실행합니다. `agent_usage.py`의 `terminal split, refresh 30s` 안내문도 맞춰 수정합니다. CLI에서는 파일을 수정하지 않고 주기를 지정할 수 있습니다.
+`rex/agent_usage.lua`의 `options.command`에서 `"--watch", "30"`의 `30`을 원하는 초 단위 값으로 바꾸고 `rex config reload`를 실행합니다. CLI에서는 파일을 수정하지 않고 주기를 지정할 수 있습니다.
 
 ```sh
 python3 "$HOME/tools/rex-agent-usage/agent_usage.py" --watch 10
@@ -207,6 +211,6 @@ OMC 사용 중이면 `CLAUDE_USAGE_CACHE`와 HUD 갱신 상태를, tap 사용 �
 
 ### 팔레트 글자가 잘림
 
-1단계는 숫자 요약만 표시하고 막대는 상세 목록과 터미널에 표시합니다. 팔레트는 비고정폭 폰트여서 열 정렬을 보장하지 않습니다. 더 많은 정보가 필요하면 에이전트 상세 또는 **Open live monitor**를 사용하거나 Rex 창을 넓히세요.
+1단계는 숫자 요약만 표시하고 막대는 상세 목록과 터미널에 표시합니다. 팔레트는 비고정폭 폰트여서 열 정렬을 보장하지 않습니다. 더 많은 정보가 필요하면 에이전트 상세나 **Open live monitor (floating)**·**Open live monitor (split)**을 사용하거나 Rex 창을 넓히세요.
 
 라이선스: MIT

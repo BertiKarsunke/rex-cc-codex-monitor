@@ -1,4 +1,23 @@
 local SOURCE = debug.getinfo(1, "S").source:gsub("^@", "")
+local monitors = {}
+
+local function reuse_monitor(style)
+  local monitor = monitors[style]
+  if not monitor then return end
+  local result, err = rex.session.list_blocks{}
+  if not result then
+    rex.log("warn", "agent_usage: " .. tostring(err))
+    return {}
+  end
+  for _, block in ipairs(result.blocks or {}) do
+    if block.block_id == monitor.block_id then
+      local focused, focus_err = rex.session.focus_block{ block_id = monitor.block_id }
+      if not focused then rex.log("warn", "agent_usage: " .. tostring(focus_err)) end
+      return { block_ids = { monitor.block_id }, layer_id = monitor.layer_id }
+    end
+  end
+  monitors[style] = nil
+end
 
 rex.action{
   name = "agent_usage",
@@ -15,7 +34,7 @@ rex.action{
       end
     end
     local SCRIPT = (path:match("^(.*)/") or ".") .. "/../agent_usage.py"
-    local agent
+    local agent, style
     while true do
       local command = { "python3", SCRIPT, "--rex-items" }
       if agent then command[4], command[5] = "--agent", agent end
@@ -41,26 +60,38 @@ rex.action{
           items = items,
           timeout = args.timeout,
         }
-      until not agent or selected == nil or selected == "back" or selected == "live"
+      until not agent or selected == nil or selected == "back" or selected == "live-float" or selected == "live-split"
       if selected == nil then return end
-      if selected == "live" then break end
+      if selected == "live-float" then style = "float"; break end
+      if selected == "live-split" then style = "split"; break end
       if agent then agent = nil
       elseif selected ~= "refresh" then agent = selected end
     end
+    local existing = reuse_monitor(style)
+    if existing then return existing end
     local node = rex.layout.block{
       flavor = "com.superlogical.terminal.shell",
       label = "agent-usage",
       options = { command = { "python3", SCRIPT, "--watch", "30" } },
     }
-    local result, err = rex.session.new_split{
-      anchor_id = ctx.block_id,
-      direction = "vertical",
-      side = "after",
-      ratio = 0.5,
-      focus = false,
-      layout = node,
-    }
-    if result == nil then rex.log("error", "agent_usage: " .. tostring(err)) end
+    local result, err
+    if style == "float" then
+      result, err = rex.session.new_layer{ bounds = { 0.15, 0.12, 0.7, 0.6 }, focus = true, layout = node }
+    else
+      result, err = rex.session.new_split{
+        anchor_id = ctx.block_id,
+        direction = "vertical",
+        side = "after",
+        ratio = 0.5,
+        focus = false,
+        layout = node,
+      }
+    end
+    if result == nil then
+      rex.log("error", "agent_usage: " .. tostring(err))
+    else
+      monitors[style] = { block_id = result.block_ids[1], layer_id = result.layer_id }
+    end
     return result
   end,
 }

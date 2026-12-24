@@ -30,7 +30,8 @@ Claude  5h 34% · 7d 8%
 Codex  5h 17% · 7d 5%
   today 4.6M · resets 16:12
 Refresh
-Open live monitor
+Open live monitor (floating)
+Open live monitor (split)
 ```
 
 第2階層の Claude 詳細一覧：
@@ -45,7 +46,8 @@ Open live monitor
 - today  ██░░░ out 33.8K
 - 7d  █████ out 75.9K
 - model example-model  █████ 75.9K
-Open live monitor
+Open live monitor (floating)
+Open live monitor (split)
 ```
 
 幅の狭いターミナルでの compact 表示：
@@ -59,6 +61,8 @@ Claude
   - 5h     ████░░░░░░ out 33.8K
   - today  ████░░░░░░ out 33.8K
   - 7d     ██████████ out 75.9K
+
+q close · r refresh · auto 30s
 ```
 
 ## 機能と使い方
@@ -76,7 +80,7 @@ Claude
 - 補助行には `today` の使用量を表示します。上限情報があればリセット時刻と30分を超えたスナップショットの経過時間、opencode・Pi では本日のコストも表示します。
 - エージェントを選ぶと、上限・期間別の全フィールド・過去7日間のモデル別上位5件とバーを表示します。モデル情報のないログはモデル一覧から除外します。上限バーの `█` は使用済み、`░` は残りを表します。詳細行を選ぶと同じ一覧を再表示します。
 - **← Back** はデータを再収集して第1階層に戻ります。第1階層の **Refresh** も再収集します。どちらの階層でもキャンセルすると終了します。
-- どちらの階層でも **Open live monitor** を選ぶと、現在の pane の下にモニターを開き、30秒ごとに更新します。`Ctrl+C` で終了します。
+- 両方の階層に **Open live monitor (floating)** と **Open live monitor (split)** があります。前者はフローティングウィンドウ、後者は現在の pane の下に開きます。各形式につき1つを保持し、再度選ぶと既存のモニターへフォーカスします。30秒ごとに自動更新し、`q` で終了、`r` で即時更新、`Ctrl+C` でも終了できます。pane のラベルには各エージェントの5時間使用量を表示します（上限があれば使用率、なければトークン数）。
 
 プロジェクトのルートから CLI を実行することもできます。
 

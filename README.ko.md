@@ -30,7 +30,8 @@ Claude  5h 34% · 7d 8%
 Codex  5h 17% · 7d 5%
   today 4.6M · resets 16:12
 Refresh
-Open live monitor
+Open live monitor (floating)
+Open live monitor (split)
 ```
 
 2단계 Claude 상세 목록:
@@ -45,7 +46,8 @@ Open live monitor
 - today  ██░░░ out 33.8K
 - 7d  █████ out 75.9K
 - model example-model  █████ 75.9K
-Open live monitor
+Open live monitor (floating)
+Open live monitor (split)
 ```
 
 좁은 터미널의 compact 출력:
@@ -59,6 +61,8 @@ Claude
   - 5h     ████░░░░░░ out 33.8K
   - today  ████░░░░░░ out 33.8K
   - 7d     ██████████ out 75.9K
+
+q close · r refresh · auto 30s
 ```
 
 ## 기능과 사용법
@@ -76,7 +80,7 @@ Claude
 - 보조 줄은 `today` 사용량을 표시합니다. 한도가 있으면 초기화 시각과 30분 넘게 오래된 스냅샷의 경과 시간, opencode·Pi는 오늘 비용도 덧붙입니다.
 - 에이전트를 선택하면 상세 목록으로 들어갑니다. 한도·창별 전체 필드·최근 7일 모델별 상위 5개와 막대를 표시하며, 모델 정보가 없는 로그는 모델 목록에서 제외합니다. 한도 막대의 `█`는 사용, `░`는 잔여입니다. 상세 행을 선택하면 같은 목록을 다시 표시합니다.
 - **← Back**은 다시 수집해 1단계로 돌아갑니다. 1단계의 **Refresh**도 다시 수집하며, 어느 단계에서든 취소하면 종료합니다.
-- 두 단계의 **Open live monitor**는 현재 pane 아래에 모니터를 열고 30초마다 갱신합니다. `Ctrl+C`로 종료합니다.
+- 두 단계에 **Open live monitor (floating)**과 **Open live monitor (split)**이 있습니다. 각각 floating 창과 현재 pane 아래 분할로 열립니다. 스타일별로 하나씩 유지하며 다시 선택하면 기존 모니터로 포커스합니다. 30초마다 자동 갱신하고 `q`로 종료, `r`로 즉시 갱신하며 `Ctrl+C`로도 종료합니다. pane label에는 각 에이전트의 5시간 요약(한도가 있으면 %, 없으면 토큰)을 표시합니다.
 
 프로젝트 루트에서 CLI로도 사용할 수 있습니다.
 
