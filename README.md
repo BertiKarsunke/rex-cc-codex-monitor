@@ -1,26 +1,28 @@
 # Agent Usage for Rex
 
-Rex 터미널에서 Claude Code·Codex·Gemini CLI·opencode·Pi의 로컬 사용량과 한도를 보여줍니다. 명령 팔레트(`rex.ui.pick`)와 터미널 live 모니터를 지원합니다. 수집기는 로컬 로그를 읽기 전용으로 열며 외부 네트워크 요청을 보내지 않습니다.
+[English](README.md) | [日本語](README.ja.md) | [한국어](README.ko.md)
 
-## 요구사항
+View local usage and limits for Claude Code, Codex, Gemini CLI, opencode, and Pi in Rex. Use the command palette (`rex.ui.pick`) or a live terminal monitor. The collector opens local logs read-only and makes no external network requests.
+
+## Requirements
 
 - macOS
-- Rex 1.0.1 이상: Custom UI `rex.ui.pick` 지원
-- `python3`: 표준 라이브러리만 사용, 패키지 설치 불필요
+- Rex 1.0.1 or later with Custom UI support (`rex.ui.pick`)
+- `python3`: standard library only; no packages to install
 
-## 빠른 시작 (Install)
+## Quick Start (Install)
 
-1. 저장소를 clone하거나 원하는 위치에 복사합니다.
-2. [설치 가이드](INSTALL.md#설치)에 따라 Lua symlink와 `init.lua`의 require 한 줄을 추가합니다. Python 경로 수정은 필요 없습니다.
-3. `rex config check` → `rex config reload` 후 `Shift+Cmd+U`를 누릅니다.
+1. Clone the repository or copy it to any location.
+2. Follow the [installation guide](INSTALL.md#installation) to add the Lua symlink and one require line to `init.lua`. No Python path changes are needed.
+3. Run `rex config check` → `rex config reload`, then press `Shift+Cmd+U`.
 
 Install guide: [INSTALL.md](INSTALL.md)
 
-## 화면 예시
+## Examples
 
-아래 수치·시각·모델명은 모두 예시이며 실제 계정 값이 아닙니다.
+All numbers, times, and model names below are examples, not actual account values.
 
-1단계 명령 팔레트:
+Level 1 command palette:
 
 ```text
 Claude  5h 34% · 7d 8%
@@ -31,7 +33,7 @@ Refresh
 Open live monitor
 ```
 
-2단계 Claude 상세 목록:
+Level 2 Claude details:
 
 ```text
 ← Back
@@ -46,7 +48,7 @@ Open live monitor
 Open live monitor
 ```
 
-좁은 터미널의 compact 출력:
+Compact output in a narrow terminal:
 
 ```text
 Usage 12:00
@@ -59,24 +61,24 @@ Claude
   - 7d     ██████████ out 75.9K
 ```
 
-## 기능과 사용법
+## Features and Usage
 
-- Claude Code·Codex·Gemini CLI·opencode·Pi의 토큰 사용량을 지원합니다.
-- Claude는 statusline tap 또는 기존 OMC HUD 캐시, Codex는 로컬 로그로 한도 %를 표시합니다. OMC는 필수가 아닙니다.
-- 에이전트당 한 줄 요약에서 2단계 상세·모델별 7일 상위 5개로 이동합니다.
-- 데이터가 없는 에이전트와 알 수 없는 한도 항목은 숨깁니다.
-- CLI는 `--json`, `--watch N`, `--rex-items`, `--rex-items --agent ID`를 지원합니다.
+- Token usage for Claude Code, Codex, Gemini CLI, opencode, and Pi.
+- Claude limit percentages from the statusline tap or an existing OMC HUD cache; Codex limits from local logs. OMC is optional.
+- A one-line summary per agent opens level 2 details and the top five models over seven days.
+- Agents without data and unavailable limit entries are hidden.
+- CLI options: `--json`, `--watch N`, `--rex-items`, and `--rex-items --agent ID`.
 
-팔레트는 1단계 요약 목록과 2단계 에이전트 상세 목록으로 구성됩니다. 요약에는 데이터가 있는 에이전트마다 한 줄을 표시합니다.
+The palette has a level 1 summary and level 2 agent details. The summary shows one row for each agent with data.
 
-- 한도가 있으면 5시간·주간 **사용률**을 숫자로 표시합니다. 예: `Codex  5h 34% · 7d 8%`.
-- 한도가 없으면 최근 5시간(`5h`)·7일(`7d`) 사용량을 표시합니다. 예: `Claude  5h 33.8K · 7d 75.9K`. 기준은 Claude의 output, 나머지는 total이며 total이 없으면 output입니다.
-- 보조 줄은 `today` 사용량을 표시합니다. 한도가 있으면 초기화 시각과 30분 넘게 오래된 스냅샷의 경과 시간, opencode·Pi는 오늘 비용도 덧붙입니다.
-- 에이전트를 선택하면 상세 목록으로 들어갑니다. 한도·창별 전체 필드·최근 7일 모델별 상위 5개와 막대를 표시하며, 모델 정보가 없는 로그는 모델 목록에서 제외합니다. 한도 막대의 `█`는 사용, `░`는 잔여입니다. 상세 행을 선택하면 같은 목록을 다시 표시합니다.
-- **← Back**은 다시 수집해 1단계로 돌아갑니다. 1단계의 **Refresh**도 다시 수집하며, 어느 단계에서든 취소하면 종료합니다.
-- 두 단계의 **Open live monitor**는 현재 pane 아래에 모니터를 열고 30초마다 갱신합니다. `Ctrl+C`로 종료합니다.
+- When limits are available, the title shows numeric 5-hour and weekly **usage percentages**. Example: `Codex  5h 34% · 7d 8%`.
+- Otherwise, it shows usage for the last five hours (`5h`) and seven days (`7d`). Example: `Claude  5h 33.8K · 7d 75.9K`. The metric is output for Claude and total for other agents, falling back to output when total is unavailable.
+- The subtitle shows `today` usage. Limits add a reset time and the age of snapshots older than 30 minutes; opencode and Pi also show today's cost.
+- Select an agent to open its details: limits, all fields for each window, the top five models over seven days, and bars. Logs without model information are excluded from the model list. In limit bars, `█` means used and `░` means remaining. Selecting a detail row displays the same list again.
+- **← Back** recollects data and returns to level 1. Level 1 **Refresh** also recollects data. Cancel at either level to exit.
+- **Open live monitor** at either level opens a monitor below the current pane and refreshes every 30 seconds. Stop it with `Ctrl+C`.
 
-프로젝트 루트에서 CLI로도 사용할 수 있습니다.
+You can also run the CLI from the project root.
 
 ```sh
 python3 agent_usage.py
@@ -86,44 +88,44 @@ python3 agent_usage.py --rex-items
 python3 agent_usage.py --rex-items --agent codex
 ```
 
-터미널 폭에 따라 넓은 표와 좁은 compact 출력을 자동으로 전환합니다. CLI의 토큰 막대는 각 창의 사용량을 같은 에이전트의 `7d`와 비교합니다. compact의 `5h lim`·`7d lim`은 한도 행이며, `used`와 `left`는 사용률과 잔여율입니다.
+The CLI switches automatically between a wide table and compact output based on terminal width. Token bars compare each window with the same agent's `7d` usage. In compact output, `5h lim` and `7d lim` identify limit rows; `used` and `left` show usage and remaining percentages.
 
-## 데이터 소스
+## Data Sources
 
-| 에이전트 | 기본 경로 | 집계 항목 | 한도 | 환경변수 |
+| Agent | Default path | Aggregated fields | Limits | Environment variables |
 | --- | --- | --- | --- | --- |
-| Claude Code | `~/.claude/projects/**/*.jsonl` | input, output, cache 생성·읽기 | statusline tap / OMC HUD 캐시 중 최신 유효 스냅샷 | `CLAUDE_DIR`, `CLAUDE_USAGE_CACHE`, `CLAUDE_RATE_CACHE` |
-| Codex | `~/.codex/sessions/**/*.jsonl` | input, output, cached input, reasoning, total | 로컬 `rate_limits` 스냅샷 | `CODEX_DIR` |
-| Gemini CLI | `~/.gemini/tmp/**/session-*.json` | input, output, cached, thoughts, total | 없음 | `GEMINI_DIR` |
-| opencode | `~/.local/share/opencode/opencode.db` | input, output, reasoning, cache 읽기·쓰기, 비용 | 없음 | `OPENCODE_DIR` |
-| Pi | `~/.pi/agent/sessions/**/*.jsonl` | input, output, cache 읽기·쓰기, total, 비용 | 없음 | `PI_DIR` |
+| Claude Code | `~/.claude/projects/**/*.jsonl` | input, output, cache creation/read | Latest valid statusline tap / OMC HUD cache snapshot | `CLAUDE_DIR`, `CLAUDE_USAGE_CACHE`, `CLAUDE_RATE_CACHE` |
+| Codex | `~/.codex/sessions/**/*.jsonl` | input, output, cached input, reasoning, total | Local `rate_limits` snapshot | `CODEX_DIR` |
+| Gemini CLI | `~/.gemini/tmp/**/session-*.json` | input, output, cached, thoughts, total | None | `GEMINI_DIR` |
+| opencode | `~/.local/share/opencode/opencode.db` | input, output, reasoning, cache read/write, cost | None | `OPENCODE_DIR` |
+| Pi | `~/.pi/agent/sessions/**/*.jsonl` | input, output, cache read/write, total, cost | None | `PI_DIR` |
 
-환경변수는 각 로그의 루트 디렉터리를 지정합니다. `OPENCODE_DIR`은 `opencode.db`가 있는 디렉터리입니다. opencode의 레거시 JSON 로그는 읽지 않으며 SQLite DB를 `mode=ro`로 엽니다.
+The variables specify log root directories. `OPENCODE_DIR` is the directory containing `opencode.db`. Legacy opencode JSON logs are not read; the SQLite database is opened with `mode=ro`.
 
-`CLAUDE_USAGE_CACHE`는 OMC 캐시 파일 경로이며 기본값은 `~/.claude/plugins/oh-my-claudecode/.usage-cache-anthropic.json`입니다. tap 캐시는 `CLAUDE_RATE_CACHE`로 지정하며 기본값은 `${XDG_CACHE_HOME:-~/.cache}/agent-usage/claude-rate-limits.json`입니다. 네트워크·키체인 접근 없이 두 캐시 중 가장 최근 유효 스냅샷을 읽습니다. OMC 없이 설정하는 방법은 [Claude 한도 설치 안내](INSTALL.md#claude-한도--선택)를 참고하세요.
+`CLAUDE_USAGE_CACHE` points to the OMC cache file and defaults to `~/.claude/plugins/oh-my-claudecode/.usage-cache-anthropic.json`. `CLAUDE_RATE_CACHE` points to the tap cache, defaulting to `${XDG_CACHE_HOME:-~/.cache}/agent-usage/claude-rate-limits.json`. The collector uses the newest valid snapshot from these caches without network or keychain access. See [Claude limits setup](INSTALL.md#claude-limits-optional) to configure it without OMC.
 
-## 집계와 한계
+## Aggregation and Limitations
 
-- `5h`: 최근 5시간, `today`: 로컬 자정 이후, `7d`: 최근 7일입니다.
-- 데이터가 없거나 최근 7일 사용 기록이 없는 에이전트는 화면에서 숨깁니다. JSON의 `status`에는 `no local data`와 `no usage in last 7d`를 구분해 남깁니다.
-- JSON/JSONL은 수정 시각이 최근 8일인 파일만 읽습니다. 깨진 줄이나 읽을 수 없는 DB는 건너뜁니다.
-- Codex 한도는 마지막 `rate_limits` 이벤트의 스냅샷이며 실시간 서버 조회가 아닙니다.
-- Claude 한도는 tap 또는 OMC 캐시의 갱신 주기에 의존합니다. tap은 Claude Code 실행 중 statusline에 한도 데이터가 전달될 때만 갱신됩니다. 오류가 있는 캐시나 초기화 시각이 지난 창은 생략합니다. Gemini 세션 파일 리더는 best-effort이며 이 머신의 실제 로그로는 검증하지 못했습니다.
-- opencode 비용은 로그 값을 그대로 합산합니다. 가격표로 다시 계산하지 않습니다.
-- 팔레트에는 자동 갱신이 없습니다. **Refresh**를 선택해야 합니다. 팔레트는 비고정폭 폰트여서 막대가 표처럼 정렬되지는 않습니다.
+- `5h`: the last five hours; `today`: since local midnight; `7d`: the last seven days.
+- Agents without data or usage in the last seven days are hidden. JSON `status` distinguishes `no local data` from `no usage in last 7d`.
+- Only JSON/JSONL files modified in the last eight days are read. Malformed lines and unreadable databases are skipped.
+- Codex limits come from the last `rate_limits` event snapshot, not a live server query.
+- Claude limits depend on tap or OMC cache updates. The tap updates only while Claude Code is running and sends limit data to the statusline. Caches with errors and windows past their reset time are omitted. The Gemini session reader is best-effort and has not been verified against real logs on this machine.
+- opencode costs are summed as logged; they are not recalculated from a price list.
+- The palette does not refresh automatically: choose **Refresh**. Its proportional font means bars do not align like a table.
 
-## 제거 (Uninstall)
+## Uninstall
 
-symlink와 `init.lua`의 모듈 호출 한 줄을 제거한 뒤 reload합니다.
-기존 설정을 보존하는 명령은 [INSTALL.md의 제거 절차](INSTALL.md#제거)를 참고하세요.
+Remove the symlink and the module call from `init.lua`, then reload.
+See the [uninstall instructions in INSTALL.md](INSTALL.md#uninstall) for commands that preserve existing settings.
 
-## 테스트
+## Tests
 
 ```sh
 python3 test_agent_usage.py
 ```
 
-## 파일 구조
+## File Structure
 
 ```text
 agent_usage.py       # 수집기, CLI, 팔레트 항목 생성
@@ -133,3 +135,5 @@ rex/agent_usage.lua # Rex 액션과 단축키
 README.md           # 개요와 사용법
 INSTALL.md          # 설치·설정·업데이트·제거·문제 해결
 ```
+
+License: MIT
