@@ -141,6 +141,14 @@ require("plugins.agent-usage").setup{ key = "shift+cmd+u", interval = 10 }
 python3 "$HOME/.config/rex/plugins/agent-usage/agent_usage.py" --watch 10
 ```
 
+### Monitor Theme
+
+```lua
+require("plugins.agent-usage").setup{ theme = "ocean" }
+```
+
+Choose `default`, `ocean`, or `mono` (no color); omitted or unknown names use `default`. For the CLI, use `python3 agent_usage.py --watch 30 --theme ocean`. Colors are disabled when stdout is not a TTY or `NO_COLOR` is set, and JSON/picker output stays uncolored. Close existing monitors, then run `rex config reload` to apply the setting.
+
 ## Updates
 
 For a Git checkout, update from inside the repository and reload the configuration. For a copied installation, replace the project files at the same location, then reload.

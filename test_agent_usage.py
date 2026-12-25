@@ -1,11 +1,12 @@
 """Run with python3 test_agent_usage.py; all fixtures stay in temporary roots."""
 
 from datetime import datetime
-from contextlib import redirect_stdout
+from contextlib import nullcontext, redirect_stdout
 from io import StringIO
 import json
 import os
 import pty
+import re
 from pathlib import Path
 import select
 import signal
@@ -17,7 +18,7 @@ import time
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
-from agent_usage import (bar, collect_usage, monitor_label, read_claude_limits, render, render_compact,
+from agent_usage import (THEMES, bar, collect_usage, main, monitor_label, read_claude_limits, render, render_compact,
                          rex_items, timestamp, update_monitor_label, watch_key)
 from claude_statusline_tap import claude_rate_cache_path, extract_limits, write_cache
 
@@ -316,6 +317,55 @@ def check_usage():
                 renderer(with_cache)
             claude_text = output.getvalue().split("Codex")[0]
             assert "34%" in claude_text and "92%" in claude_text
+        for columns in (34, 120):
+            shares = StringIO()
+            with redirect_stdout(shares), patch.dict(os.environ, {"COLUMNS": str(columns)}):
+                render({**with_cache, "claude_rate_limits": None, "codex_rate_limits": None}, THEMES["default"])
+            assert all(THEMES["default"][slot] not in shares.getvalue() for slot in ("ok", "warn", "crit"))
+            assert re.search(re.escape(THEMES["default"]["value"]) + r" *" + re.escape(bar(1, 10) + "\033[0m"),
+                             shares.getvalue())
+            for ratio, slot in ((0.49, "ok"), (0.5, "warn"), (0.79, "warn"), (0.8, "crit")):
+                themed_data = {**with_cache, "claude_rate_limits": {**cached, "primary": {
+                    **cached["primary"], "used_percent": ratio * 100, "remaining_percent": 100 - ratio * 100,
+                }}}
+                plain = StringIO()
+                with redirect_stdout(plain), patch.dict(os.environ, {"COLUMNS": str(columns)}):
+                    render(themed_data)
+                for theme in (THEMES["default"], THEMES["ocean"]):
+                    colored = StringIO()
+                    with redirect_stdout(colored), patch.dict(os.environ, {"COLUMNS": str(columns)}):
+                        render(themed_data, theme)
+                    text = colored.getvalue()
+                    assert re.sub(r"\x1b\[[0-9;]*m", "", text) == plain.getvalue()
+                    assert any(theme[slot] + bar(ratio, width) + "\033[0m" in text for width in (5, 10))
+        for arguments, is_tty, no_color, expected in (
+            ([], True, None, "default"), (["--theme", "ocean"], True, None, "ocean"),
+            (["--theme", "unknown"], True, None, "default"), (["--theme", "mono"], True, None, "mono"),
+            (["--theme", "ocean"], False, None, "mono"), (["--theme", "ocean"], True, "", "mono"),
+            (["--watch", "30", "--theme", "ocean"], True, None, "ocean"),
+        ):
+            output = StringIO()
+            with (redirect_stdout(output), patch.object(output, "isatty", return_value=is_tty),
+                  patch.dict(os.environ, {"COLUMNS": "120"}), patch("sys.argv", ["agent_usage.py", *arguments]),
+                  patch("agent_usage.collect_usage", return_value=with_cache),
+                  patch("agent_usage.watch_terminal", return_value=nullcontext(None)),
+                  patch("agent_usage.wait_watch_key", return_value="quit"), patch("agent_usage.update_monitor_label")):
+                os.environ.pop("NO_COLOR", None)
+                if no_color is not None:
+                    os.environ["NO_COLOR"] = no_color
+                main()
+            if expected == "mono":
+                assert "\033[" not in output.getvalue()
+            else:
+                assert THEMES[expected]["title"] in output.getvalue()
+        for option in ("--json", "--rex-items"):
+            output = StringIO()
+            with (redirect_stdout(output), patch.object(output, "isatty", return_value=True),
+                  patch("sys.argv", ["agent_usage.py", option, "--theme", "ocean"]),
+                  patch("agent_usage.collect_usage", return_value=with_cache)):
+                main()
+            assert "\033[" not in output.getvalue()
+            json.loads(output.getvalue())
         assert cache_limits({**cache, "error": "failed"}) is None
         assert cache_limits({**cache, "data": None}) is None
         assert cache_limits({**cache, "data": {**cache["data"], "fiveHourResetsAt": now - 1}})["primary"] is None

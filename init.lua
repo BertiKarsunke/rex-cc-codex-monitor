@@ -6,6 +6,7 @@
 --   key       bind the "Agent Usage Monitor" action to this key (optional, no key by default)
 --   interval  live monitor refresh in seconds (default 30)
 --   float     window-relative x, y, w, h (defaults 0.15, 0.12, 0.7, 0.6)
+--   theme     live monitor colors: default, ocean, mono (default "default")
 
 local M = {}
 
@@ -90,10 +91,12 @@ function M.setup(opts)
       end
       local existing = reuse_monitor(style)
       if existing then return existing end
+      local command = { "python3", SCRIPT, "--watch", interval }
+      if type(opts.theme) == "string" then command[5], command[6] = "--theme", opts.theme end
       local node = rex.layout.block{
         flavor = "com.superlogical.terminal.shell",
         label = "agent-usage",
-        options = { command = { "python3", SCRIPT, "--watch", interval } },
+        options = { command = command },
       }
       local result, err
       if style == "float" then

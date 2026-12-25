@@ -43,6 +43,13 @@ PI_FIELDS = {
     "cache_write": "cacheWrite", "total_tokens": "totalTokens",
 }
 AGENT_ICONS = {"claude": "star", "codex": "code", "gemini": "globe", "opencode": "terminal", "pi": "person"}
+THEMES = {
+    "default": {"title": "\033[38;5;81m", "label": "\033[38;5;117m", "value": "\033[38;5;255m",
+                "dim": "\033[38;5;244m", "ok": "\033[38;5;114m", "warn": "\033[38;5;221m", "crit": "\033[38;5;203m"},
+    "ocean": {"title": "\033[38;5;45m", "label": "\033[38;5;80m", "value": "\033[38;5;159m",
+              "dim": "\033[38;5;109m", "ok": "\033[38;5;85m", "warn": "\033[38;5;215m", "crit": "\033[38;5;204m"},
+    "mono": dict.fromkeys(("title", "label", "value", "dim", "ok", "warn", "crit"), ""),
+}
 
 
 def number(value):
@@ -499,23 +506,26 @@ def rex_items(data, agent=None):
     return items
 
 
-def render_compact(data):
-    print(f"Usage {data['generated_at'].split('T')[1][:5]}")
+def render_compact(data, theme=THEMES["mono"]):
+    reset = "\033[0m" if theme["title"] else ""
+    print(f"{theme['title']}Usage {data['generated_at'].split('T')[1][:5]}{reset}")
     for agent in AGENT_ICONS:
         if data["status"][agent] != "ok":
             continue
-        print(agent.title())
+        print(f"{theme['title']}{agent.title()}{reset}")
         limits = data.get(f"{agent}_rate_limits")
         if limits:
-            print(f"  snapshot {limits['snapshot_at'].split('T')[1][:5]} ({duration(limits['age_seconds'])} old)")
+            print(f"{theme['dim']}  snapshot {limits['snapshot_at'].split('T')[1][:5]} ({duration(limits['age_seconds'])} old){reset}")
             for key, label in (("primary", "5h"), ("secondary", "7d")):
                 bucket = limits[key]
                 if bucket is not None and bucket["remaining_percent"] is not None:
                     tail = f"{bucket['used_percent']:g}% used/{bucket['remaining_percent']:g}% left"
-                    line = f"  - {label + ' lim':<6} {bar(bucket['used_percent'] / 100, 10)} {tail}"
-                    if len(line) > 34:
-                        line = f"  - {label + ' lim':<6} {bar(bucket['used_percent'] / 100, 5)} {tail}"
-                    print(line)
+                    ratio = bucket['used_percent'] / 100
+                    prefix, share = f"  - {label + ' lim':<6}", bar(ratio, 10)
+                    if len(f"{prefix} {share} {tail}") > 34:
+                        share = bar(ratio, 5)
+                    shade = theme["ok" if ratio < 0.5 else "warn" if ratio < 0.8 else "crit"]
+                    print(f"{theme['label']}{prefix}{reset} {shade}{share}{reset} {theme['value']}{tail}{reset}")
         for name, window in data["windows"].items():
             usage = window[agent]
             metric, value = token_metric(agent, usage)
@@ -524,18 +534,19 @@ def render_compact(data):
             tail = f"{metric} {compact(value)}"
             if "cost_usd" in usage:
                 tail += f" ${usage['cost_usd']:.2f}"
-            line = f"  - {name:<6} {bar(ratio, 10)} {tail}"
-            if len(line) > 34:
-                line = f"  - {name:<6} {bar(ratio, 5)} {tail}"
-            print(line)
+            prefix, share = f"  - {name:<6}", bar(ratio, 10)
+            if len(f"{prefix} {share} {tail}") > 34:
+                share = bar(ratio, 5)
+            print(f"{theme['label']}{prefix}{reset} {theme['value']}{share}{reset} {theme['value']}{tail}{reset}")
         print()
 
 
-def render(data):
+def render(data, theme=THEMES["mono"]):
     if shutil.get_terminal_size().columns < 8 + 12 + 13 * len(OPENCODE_FIELDS):
-        render_compact(data)
+        render_compact(data, theme)
         return
-    print(f"Local usage · {data['generated_at']}")
+    reset = "\033[0m" if theme["title"] else ""
+    print(f"{theme['title']}Local usage · {data['generated_at']}{reset}")
     for agent, fields, labels in (
         ("claude", tuple(CLAUDE_FIELDS), ("Input", "Output", "Cache write", "Cache read")),
         ("codex", CODEX_FIELDS, ("Input", "Output", "Cached input", "Reasoning", "Total")),
@@ -545,25 +556,30 @@ def render(data):
     ):
         if data["status"][agent] != "ok":
             continue
-        print(f"\n{agent.title()} tokens")
-        print(f"{'Window':<8}{'7d share':>12}" + "".join(f"{label:>13}" for label in labels))
+        print(f"\n{theme['title']}{agent.title()} tokens{reset}")
+        print(theme['label'] + f"{'Window':<8}{'7d share':>12}" + "".join(f"{label:>13}" for label in labels) + reset)
         for name, window in data["windows"].items():
             values = [f"${window[agent][field]:.2f}" if field == "cost_usd" else compact(window[agent][field])
                       for field in fields]
             _, value = token_metric(agent, window[agent])
             _, baseline = token_metric(agent, data["windows"]["7d"][agent])
-            share = bar(value / baseline if baseline else 0, 10)
-            print(f"{name:<8}{share:>12}" + "".join(f"{value:>13}" for value in values))
+            ratio = value / baseline if baseline else 0
+            share = bar(ratio, 10)
+            print(f"{theme['label']}{name:<8}{reset}{theme['value']}{share:>12}{reset}"
+                  + theme['value'] + "".join(f"{value:>13}" for value in values) + reset)
         limits = data.get(f"{agent}_rate_limits")
         if limits:
-            print(f"Snapshot {limits['snapshot_at']} ({duration(limits['age_seconds'])} old)")
+            print(f"{theme['dim']}Snapshot {limits['snapshot_at']} ({duration(limits['age_seconds'])} old){reset}")
             for key, label in (("primary", "5h"), ("secondary", "7d")):
                 bucket = limits[key]
                 if bucket is None or bucket["used_percent"] is None:
                     continue
-                print(f"  - {label:<5} limit {bar(bucket['used_percent'] / 100, 10)} {bucket['used_percent']:g}% used / "
+                ratio = bucket['used_percent'] / 100
+                shade = theme["ok" if ratio < 0.5 else "warn" if ratio < 0.8 else "crit"]
+                print(f"{theme['label']}  - {label:<5} limit{reset} {shade}{bar(ratio, 10)}{reset} "
+                      f"{theme['value']}{bucket['used_percent']:g}% used / "
                       f"{bucket['remaining_percent']:g}% remaining · resets {bucket['resets_at'] or 'unknown'} "
-                      f"(in {duration(bucket['reset_in_seconds'])})")
+                      f"(in {duration(bucket['reset_in_seconds'])}){reset}")
 
 
 def positive_seconds(value):
@@ -665,9 +681,11 @@ def main():
     output.add_argument("--rex-items", action="store_true", help="print usage as Rex picker items JSON")
     parser.add_argument("--agent", metavar="ID", help="show agent details with --rex-items")
     parser.add_argument("--watch", type=positive_seconds, metavar="N", help="refresh every N seconds")
+    parser.add_argument("--theme", default="default", metavar="NAME", help="color theme: default, ocean, mono")
     args = parser.parse_args()
     if args.agent is not None and not args.rex_items:
         parser.error("--agent requires --rex-items")
+    theme = THEMES.get(args.theme, THEMES["default"]) if sys.stdout.isatty() and "NO_COLOR" not in os.environ else THEMES["mono"]
     previous_label = None
     try:
         with (watch_terminal() if args.watch else nullcontext(None)) as descriptor:
@@ -680,12 +698,13 @@ def main():
                 elif args.json:
                     print(json.dumps(data, ensure_ascii=False, indent=2), flush=True)
                 else:
-                    render(data)
+                    render(data, theme)
                 if args.watch is None:
                     break
                 previous_label = update_monitor_label(data, previous_label)
                 if not args.json and not args.rex_items:
-                    print(f"q close · r refresh · auto {args.watch:g}s", flush=True)
+                    reset = "\033[0m" if theme["dim"] else ""
+                    print(f"{theme['dim']}q close · r refresh · auto {args.watch:g}s{reset}", flush=True)
                 if wait_watch_key(descriptor, args.watch) == "quit":
                     break
     except KeyboardInterrupt:
