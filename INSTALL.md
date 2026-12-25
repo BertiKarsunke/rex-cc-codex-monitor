@@ -120,6 +120,14 @@ export CLAUDE_RATE_CACHE="${XDG_CACHE_HOME:-$HOME/.cache}/agent-usage/claude-rat
 
 Choose **Open live monitor (floating)** or **Open live monitor (split)** at either palette level; no file setting is needed. Each style allows one monitor. Selecting the same style focuses its existing block, even after its label changes. Close monitors with `q` before `rex config reload`, which resets the remembered block IDs.
 
+To customize the floating monitor, pass `float` to `setup`, then run `rex config reload`:
+
+```lua
+require("plugins.agent-usage").setup{ float = { x = 0.1, y = 0.1, w = 0.8, h = 0.8 } }
+```
+
+The x/y position and w/h size are fractions of the window (0–1). Omitted fields use defaults `{ x = 0.15, y = 0.12, w = 0.7, h = 0.6 }`. All values must be numbers, x/y must be below 1, sizes must be positive, and x+w and y+h must not exceed 1. Invalid settings log a warning and reset all four values to defaults. For example, `{ w = 0.9, h = 0.8 }` falls back because the default x plus 0.9 exceeds 1. Existing monitors keep their placement until closed with `q`.
+
 ### Live Refresh Interval
 
 Pass `interval` (seconds) to `setup`, then run `rex config reload`. For the CLI, set the interval without editing files:

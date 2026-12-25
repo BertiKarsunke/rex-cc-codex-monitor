@@ -5,6 +5,7 @@
 -- Options:
 --   key       bind the "Agent Usage Monitor" action to this key (optional, no key by default)
 --   interval  live monitor refresh in seconds (default 30)
+--   float     window-relative x, y, w, h (defaults 0.15, 0.12, 0.7, 0.6)
 
 local M = {}
 
@@ -33,6 +34,22 @@ end
 function M.setup(opts)
   opts = opts or {}
   local interval = tostring(tonumber(opts.interval) or 30)
+  local bounds = { 0.15, 0.12, 0.7, 0.6 }
+  local valid = opts.float == nil or type(opts.float) == "table"
+  if type(opts.float) == "table" then
+    for i, field in ipairs({ "x", "y", "w", "h" }) do
+      if opts.float[field] ~= nil then bounds[i] = opts.float[field] end
+      if type(bounds[i]) ~= "number" then valid = false end
+    end
+  end
+  if not valid or not (
+    bounds[1] >= 0 and bounds[1] < 1 and bounds[2] >= 0 and bounds[2] < 1
+    and bounds[3] > 0 and bounds[3] <= 1 and bounds[4] > 0 and bounds[4] <= 1
+    and bounds[1] + bounds[3] <= 1 and bounds[2] + bounds[4] <= 1
+  ) then
+    bounds = { 0.15, 0.12, 0.7, 0.6 }
+    rex.log("warn", "agent_usage: invalid float bounds; using defaults")
+  end
   rex.action{
     name = "agent_usage",
     title = "Agent Usage Monitor",
@@ -80,7 +97,7 @@ function M.setup(opts)
       }
       local result, err
       if style == "float" then
-        result, err = rex.session.new_layer{ bounds = { 0.15, 0.12, 0.7, 0.6 }, focus = true, layout = node }
+        result, err = rex.session.new_layer{ bounds = bounds, focus = true, layout = node }
       else
         result, err = rex.session.new_split{
           anchor_id = ctx.block_id,

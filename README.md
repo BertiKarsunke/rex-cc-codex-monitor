@@ -82,6 +82,14 @@ The palette has a level 1 summary and level 2 agent details. The summary shows o
 - **← Back** recollects data and returns to level 1. Level 1 **Refresh** also recollects data. Cancel at either level to exit.
 - Both levels offer **Open live monitor (floating)** and **Open live monitor (split)**. The former opens a floating window; the latter opens below the current pane. Each style keeps one monitor and focuses it when selected again. Refresh is automatic every 30 seconds; `q` closes, `r` refreshes immediately, and `Ctrl+C` also exits. The pane label summarizes each active agent's 5-hour usage (limit % when available, otherwise tokens).
 
+Customize floating monitor placement in your Rex configuration, then run `rex config reload`:
+
+```lua
+require("plugins.agent-usage").setup{ float = { x = 0.1, y = 0.1, w = 0.8, h = 0.8 } }
+```
+
+`float` values are fractions of the window (0–1): x/y position and w/h size. Omitted fields default to `{ x = 0.15, y = 0.12, w = 0.7, h = 0.6 }`. Sizes must be positive and the rectangle must fit inside the window. Invalid settings log a warning and reset all four values to defaults; for example, `{ w = 0.9, h = 0.8 }` falls back because the default x plus 0.9 exceeds 1. Close an existing floating monitor with `q` to use the new placement.
+
 You can also run the CLI from the project root.
 
 ```sh
@@ -132,7 +140,7 @@ python3 test_agent_usage.py
 ## File Structure
 
 ```text
-init.lua                 # Rex plugin: action, palette, live monitor (setup{ key, interval })
+init.lua                 # Rex plugin: action, palette, live monitor (setup{ key, interval, float })
 agent_usage.py           # collector, CLI, palette items
 claude_statusline_tap.py # Claude statusline passthrough, captures limit fields only
 test_agent_usage.py      # tests with temporary logs and read-only SQLite fixtures
